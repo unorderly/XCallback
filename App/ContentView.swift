@@ -26,6 +26,12 @@ struct ContentView: View {
                                 .fontDesign(.monospaced)
                             LabeledContent("x-cancel", value: xcallback.cancel?.absoluteString ?? "nil")
                                 .fontDesign(.monospaced)
+                            DisclosureGroup("Query") {
+                                ForEach(Array(xcallback.query), id: \.key) { item in
+                                    LabeledContent(item.key, value: item.value)
+                                        .textSelection(.enabled)
+                                }
+                            }
                             if let url = xcallback.success {
                                 Button("Perform Success") {
                                     self.openURL(url)
@@ -92,108 +98,6 @@ struct ContentView: View {
             self.url = url
         }
     }
-}
-
-extension URL {
-    struct XCallback: Hashable {
-        let scheme: String
-        let action: String
-        let source: String?
-        let success: URL?
-        let error: URL?
-        let cancel: URL?
-
-        init(scheme: String,
-             action: String,
-             source: String? = nil,
-             success: URL?,
-             error: URL? = nil,
-             cancel: URL? = nil) {
-            self.scheme = scheme
-            self.action = action
-            self.source = source
-            self.success = success
-            self.error = error
-            self.cancel = cancel
-        }
-    }
-
-    var queryItems: [URLQueryItem] {
-        URLComponents(url: self, resolvingAgainstBaseURL: true)?.queryItems ?? []
-    }
-
-    subscript(queryItem name: String) -> String? {
-        URLComponents(url: self, resolvingAgainstBaseURL: true)?
-            .queryItems?
-            .first(where: { $0.name == name })?.value
-    }
-
-    var xSuccess: URL? {
-        self[queryItem: "x-success"].flatMap(URL.init(string:))
-    }
-
-    var xCancel: URL? {
-        self[queryItem: "x-cancel"].flatMap(URL.init(string:))
-    }
-
-    var xError: URL? {
-        self[queryItem: "x-error"].flatMap(URL.init(string:))
-    }
-
-    var xSource: String? {
-        self[queryItem: "x-source"]
-    }
-
-
-    var xCallback: XCallback? {
-        guard let scheme,
-              self.host() == "x-callback-url" else {
-return nil
-        }
-            return .init(scheme: scheme,
-                         action: String(self.path().trimmingPrefix(while: { $0 == "/" })),
-                         source: self[queryItem: "x-source"],
-                         success: self[queryItem: "x-success"].flatMap(URL.init(string:)),
-                         error: self[queryItem: "x-error"].flatMap(URL.init(string:)),
-                         cancel: self[queryItem: "x-cancel"].flatMap(URL.init(string:)))
-    }
-
-
-    init(_ xcallback: XCallback, query: [String: String] = [:]) {
-        self = .xCallback(scheme: xcallback.scheme,
-                          action: xcallback.action,
-                          source: xcallback.source,
-                          success: xcallback.success,
-                          error: xcallback.error,
-                          cancel: xcallback.cancel,
-                          query: query)
-    }
-
-    static func xCallback(scheme: String,
-                          host: String = "x-callback-url",
-                          action: String,
-                          source: String? = nil,
-                          success: URL?,
-                          error: URL? = nil,
-                          cancel: URL? = nil,
-                          query: [String: String] = [:]) -> URL {
-        var urlComponents = URLComponents(string: "\(scheme)://\(host)/\(action)")!
-
-        var query = query
-        query["x-source"] = source
-        query["x-success"] = success?.absoluteString
-        query["x-error"] = error?.absoluteString
-        query["x-cancel"] = cancel?.absoluteString
-
-        urlComponents.queryItems = query.map {
-            URLQueryItem(name: $0.key, value: $0.value)
-        }
-
-        return urlComponents.url!
-    }
-
-
-
 }
 
 #Preview("Empty") {
